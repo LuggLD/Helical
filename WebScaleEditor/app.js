@@ -382,6 +382,7 @@ function openDialog(opts) {
 
   // Build picker.
   els.dialogPicker.innerHTML = '';
+  els.dialogPicker.classList.toggle('labeled', !!opts.labeledPicker);
   opts.pickerEntries.forEach((entry, i) => {
     const p = document.createElement('button');
     p.type = 'button';
@@ -498,6 +499,7 @@ els.btnPreset.addEventListener('click', () => {
   openDialog({
     title: `Apply preset to slot ${targetIdx}…`,
     lead: 'Pick a factory preset, then choose what to apply.',
+    labeledPicker: true,   // long names: fewer, wider tiles
     cbNotesLabel: 'Apply notes (includes the Root Emphasize flag)',
     cbColorsLabel: 'Apply LED colors',
     pickerEntries: FACTORY_PRESETS.map(p => ({

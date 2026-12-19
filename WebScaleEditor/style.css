@@ -249,7 +249,7 @@ body {
 .dialog-title { margin: 0 0 4px; color: var(--fg-0); }
 .dialog-lead { color: var(--fg-2); font-size: 12px; margin: 0 0 14px; }
 .dialog-picker {
-  display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px;
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px;
   background: var(--bg-0); padding: 8px; border-radius: 6px;
   margin-bottom: 14px;
 }
@@ -265,6 +265,17 @@ body {
   background-origin: border-box;
   background-repeat: no-repeat;
   display: flex; align-items: center; justify-content: center;
+}
+.dialog-picker.labeled {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+}
+.dialog-picker.labeled .dialog-pill {
+  aspect-ratio: auto;
+  min-height: 48px;
+  padding: 4px 6px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .dialog-pill.selected {
   border-color: #fff;
