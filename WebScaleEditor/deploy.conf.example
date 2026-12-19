@@ -1,0 +1,5 @@
+# Copy to deploy.conf (git-ignored) and edit. Read by deploy.sh.
+# Only the server and path go here: the username is asked each run and
+# the password is typed into ssh's own prompt, never stored.
+host=example.com
+path=/var/www/html/scale-editor

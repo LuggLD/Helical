@@ -3,3 +3,4 @@
 *.css
 !WebScaleEditor/*.css
 .superpowers/
+WebScaleEditor/deploy.conf
