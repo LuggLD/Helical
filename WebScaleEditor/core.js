@@ -207,6 +207,42 @@
     slot,
   }));
 
+  // --- Session persistence ----------------------------------------------
+  // The browser keeps the editor's last state (see app.js) as a small JSON
+  // string. Slots are stored as scale.txt text so restoring goes through the
+  // same parser, and its validation, as loading a file.
+  const SESSION_FORMAT = 1;
+
+  function encodeSession({ slots, savedSnapshot, currentSlotIndex }) {
+    return JSON.stringify({
+      v: SESSION_FORMAT,
+      slots: serializeScaleFile(slots),
+      saved: savedSnapshot ? serializeScaleFile(savedSnapshot) : null,
+      current: currentSlotIndex,
+    });
+  }
+
+  // Returns { slots, savedSnapshot, currentSlotIndex }, or null if the data
+  // is missing or unusable (caller then starts from factory defaults).
+  function decodeSession(str) {
+    if (typeof str !== 'string' || str === '') return null;
+    let obj;
+    try { obj = JSON.parse(str); } catch (_) { return null; }
+    if (!obj || obj.v !== SESSION_FORMAT || typeof obj.slots !== 'string') return null;
+
+    const parsed = parseScaleFile(obj.slots);
+    if (!parsed.slots) return null;
+
+    let savedSnapshot = null;
+    if (typeof obj.saved === 'string') {
+      savedSnapshot = parseScaleFile(obj.saved).slots;   // null if corrupt
+    }
+    const current = Number.isInteger(obj.current) && obj.current >= 0 && obj.current < 16
+      ? obj.current : 0;
+
+    return { slots: parsed.slots, savedSnapshot, currentSlotIndex: current };
+  }
+
   const api = {
     VERSION,
     parseScaleFile,
@@ -218,6 +254,8 @@
     applyToSlot,
     clearSlot,
     FACTORY_PRESETS,
+    encodeSession,
+    decodeSession,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

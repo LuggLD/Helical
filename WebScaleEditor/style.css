@@ -305,7 +305,13 @@ body {
   margin-bottom: 14px;
 }
 .dialog-actions {
-  display: flex; gap: 8px; justify-content: flex-end;
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+}
+/* Secondary action (e.g. "Reset all slots to factory"): pinned left. */
+.dialog-actions .dialog-extra { margin-right: auto; }
+/* Narrow screens: give it its own row above Cancel / Confirm. */
+@media (max-width: 520px) {
+  .dialog-actions .dialog-extra { flex-basis: 100%; margin-right: 0; }
 }
 .dialog-actions button {
   padding: 7px 14px;

@@ -12,21 +12,44 @@ const {
   serializeScaleFile,
   applyToSlot,
   clearSlot,
+  encodeSession,
+  decodeSession,
 } = window.HelicalCore;
 
 // --- State -------------------------------------------------------------
 
-// Initial state matches the factory scale.txt that ships on the SD card —
-// users see the same 16 slots they'd get from a fresh module on first visit.
+// --- Session persistence ------------------------------------------------
+// The browser remembers the last setup (slots, which slot is selected, and
+// the last loaded/saved file state for the unsaved-changes dot) in
+// localStorage. Storage can be unavailable (disabled, private mode, some
+// file:// setups): then the editor just works without remembering.
+
+const SESSION_KEY = 'helical-web-scale-editor:session';
+
+function readStoredSession() {
+  try { return decodeSession(localStorage.getItem(SESSION_KEY)); }
+  catch (_) { return null; }
+}
+function persistSession() {
+  try { localStorage.setItem(SESSION_KEY, encodeSession(state)); }
+  catch (_) { /* storage unavailable or full: keep working without it */ }
+}
+
+const factorySlots = () => deepCloneSlots(FACTORY_PRESETS.map(p => p.slot));
+
+// First visit: the factory scale.txt that ships on the SD card, the same 16
+// slots a fresh module has. Later visits: whatever the browser remembered.
 // createDefaultSlots() remains available but is unused at boot.
+const restored = readStoredSession();
 const state = {
-  slots: deepCloneSlots(FACTORY_PRESETS.map(p => p.slot)),
-  currentSlotIndex: 0,
+  slots: restored ? restored.slots : factorySlots(),
+  currentSlotIndex: restored ? restored.currentSlotIndex : 0,
   undoStack: [],          // { snapshot, reason }
   redoStack: [],
-  savedSnapshot: null,    // set by Load/Save; null means "never loaded/saved"
+  // Last loaded/saved scale.txt; the unsaved-changes dot compares against it.
+  // Before any Load/Save this is the factory set.
+  savedSnapshot: (restored && restored.savedSnapshot) || factorySlots(),
 };
-state.savedSnapshot = deepCloneSlots(state.slots);
 
 // --- DOM refs ----------------------------------------------------------
 
@@ -62,6 +85,7 @@ const els = {
   dialogWarning: $('dialog-warning'),
   dialogCancel:  $('dialog-cancel'),
   dialogConfirm: $('dialog-confirm'),
+  dialogExtra:   $('dialog-extra'),
 };
 
 // --- Helpers -----------------------------------------------------------
@@ -258,6 +282,8 @@ function renderAll() {
   renderToolbar();
   renderDirty();
   els.editorTitle.textContent = `Slot ${String(state.currentSlotIndex).padStart(2, '0')}`;
+  // Every state change ends in renderAll(), so this is the one place to save.
+  persistSession();
 }
 
 renderAll();
@@ -379,6 +405,9 @@ function openDialog(opts) {
   els.dialogCbColorsLabel.textContent = opts.cbColorsLabel;
   els.dialogCbNotes.checked = true;
   els.dialogCbColors.checked = true;
+  els.dialogExtra.hidden = !opts.extraAction;
+  els.dialogExtra.textContent = opts.extraAction ? opts.extraAction.label : '';
+  els.dialogExtra.title = opts.extraAction ? (opts.extraAction.title || '') : '';
 
   // Build picker.
   els.dialogPicker.innerHTML = '';
@@ -418,6 +447,7 @@ function refreshDialog() {
   els.dialogWarning.hidden = !warning;
   els.dialogWarning.textContent = warning;
   els.dialogConfirm.disabled = !(selectedIndex >= 0 && (flags.notes || flags.colors));
+  els.dialogExtra.disabled = !(flags.notes || flags.colors);
 }
 
 function closeDialog() {
@@ -428,6 +458,11 @@ function closeDialog() {
 els.dialogCbNotes.addEventListener('change', () => dialogState && refreshDialog());
 els.dialogCbColors.addEventListener('change', () => dialogState && refreshDialog());
 els.dialogCancel.addEventListener('click', closeDialog);
+els.dialogExtra.addEventListener('click', () => {
+  if (!dialogState || !dialogState.opts.extraAction) return;
+  const flags = { notes: els.dialogCbNotes.checked, colors: els.dialogCbColors.checked };
+  if (dialogState.opts.extraAction.onClick(flags) !== false) closeDialog();
+});
 els.dialogConfirm.addEventListener('click', () => {
   if (!dialogState || dialogState.selectedIndex < 0) return;
   const { selectedIndex, opts } = dialogState;
@@ -500,6 +535,19 @@ els.btnPreset.addEventListener('click', () => {
     title: `Apply preset to slot ${targetIdx}…`,
     lead: 'Pick a factory preset, then choose what to apply.',
     labeledPicker: true,   // long names: fewer, wider tiles
+    extraAction: {
+      label: 'Reset all slots to factory',
+      title: 'Put each factory preset back in its own slot (00–15), using the checkboxes below. Undoable.',
+      onClick(flags) {
+        let slots = state.slots;
+        FACTORY_PRESETS.forEach((p, i) => { slots = applyToSlot(slots, p.slot, i, flags); });
+        if (slotsEqual(slots, state.slots)) return true;   // already factory: no undo entry
+        commit('reset all slots to factory');
+        state.slots = slots;
+        renderAll();
+        return true;
+      },
+    },
     cbNotesLabel: 'Apply notes (includes the Root Emphasize flag)',
     cbColorsLabel: 'Apply LED colors',
     pickerEntries: FACTORY_PRESETS.map(p => ({

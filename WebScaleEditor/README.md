@@ -9,9 +9,11 @@ A browser-based editor for the Helical eurorack module's `scale.txt` SD-card fil
 3. Click any slot in the strip below the toolbar to edit it.
 4. Click piano keys to toggle notes. Use the LED color pickers to set the slot's two colors. Toggle Root Emphasize as needed.
 5. **⎘ Copy to…** copies the current slot's notes and/or LED colors to another slot.
-6. **📚 Apply preset…** drops in one of the 16 factory scales (Major, Lydian, Whole tone, etc.).
+6. **📚 Apply preset…** drops in one of the 16 factory scales (Major, Lydian, Whole tone, etc.). Its **Reset all slots to factory** button puts every slot back to its factory scale (respecting the notes / LED colors checkboxes); it can be undone.
 7. **↶ Undo / ↷ Redo** revert and replay changes. When undoing once would return you to the last saved/loaded state, the Undo button has a green outline.
 8. Click **💾 Save** to download an updated `scale.txt`. Copy it back to your SD card to use it on the module.
+
+The browser remembers your current setup (and which slot is selected) between visits, using its local storage — nothing is sent anywhere. This is a convenience copy, not a backup: it lives in that one browser (a hosted copy and a copy opened from disk each have their own), and clearing site data erases it. The **unsaved changes** dot still means "not yet saved to a `scale.txt` file", even after a reload.
 
 ## Keyboard shortcuts
 
@@ -58,6 +60,8 @@ Run after any change to `app.js`, `index.html`, or `style.css`:
 - [ ] Load `../factoryPreset/scale.txt`. All 16 pills get gradients; slot 0 (Major(R)) shows its notes on the piano with the warm root tint on semitones 0/12/24/36.
 - [ ] Click a piano key — note toggles, dirty indicator appears, Undo button enables.
 - [ ] Switch slots via ←/→ — editor reflects the new slot, no state leaks between slots.
+- [ ] Edit a slot, reload the page — the edit and the selected slot come back, the unsaved-changes dot is still shown, Undo is empty.
+- [ ] Apply preset… → **Reset all slots to factory** — all slots return to factory, dot clears (unless a file was loaded/saved), Undo restores the previous setup. The button is absent from Copy to….
 - [ ] Pick LED colors — slot pill gradient updates immediately; gradient-preview swatch in the LED row updates.
 - [ ] Apply preset "Whole tone" to an empty slot — notes + colors land, current slot's pill flashes.
 - [ ] Uncheck "Copy LED colors" before applying — only notes change.

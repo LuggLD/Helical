@@ -2,7 +2,7 @@
 // also runs in the browser from disk. node --test works either way.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { VERSION, parseScaleFile, serializeScaleFile, validateSlot, deepCloneSlots, slotsEqual, createDefaultSlots, applyToSlot, clearSlot, FACTORY_PRESETS } = require('./core.js');
+const { VERSION, parseScaleFile, serializeScaleFile, validateSlot, deepCloneSlots, slotsEqual, createDefaultSlots, applyToSlot, clearSlot, FACTORY_PRESETS, encodeSession, decodeSession } = require('./core.js');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -351,4 +351,40 @@ test('FACTORY_PRESETS slots match parseScaleFile of factory file', () => {
       `slot ${i} notes`
     );
   }
+});
+
+// --- Session persistence (browser localStorage) ---------------------------
+
+const factorySlots = () => deepCloneSlots(FACTORY_PRESETS.map(p => p.slot));
+
+test('encodeSession/decodeSession round-trips slots, saved snapshot and current slot', () => {
+  const slots = clearSlot(factorySlots(), 3);
+  const saved = factorySlots();
+  const s = decodeSession(encodeSession({ slots, savedSnapshot: saved, currentSlotIndex: 5 }));
+  assert.ok(s);
+  assert.ok(slotsEqual(s.slots, slots));
+  assert.ok(slotsEqual(s.savedSnapshot, saved));
+  assert.equal(s.currentSlotIndex, 5);
+});
+
+test('encodeSession stores a null saved snapshot as null', () => {
+  const s = decodeSession(encodeSession({ slots: factorySlots(), savedSnapshot: null, currentSlotIndex: 0 }));
+  assert.equal(s.savedSnapshot, null);
+});
+
+test('decodeSession returns null for missing or corrupt data', () => {
+  assert.equal(decodeSession(null), null);
+  assert.equal(decodeSession(''), null);
+  assert.equal(decodeSession('not json'), null);
+  assert.equal(decodeSession('{"v":1}'), null);
+  assert.equal(decodeSession(JSON.stringify({ v: 1, slots: 'garbage', saved: null, current: 0 })), null);
+  assert.equal(decodeSession(JSON.stringify({ v: 99, slots: serializeScaleFile(factorySlots()), saved: null, current: 0 })), null);
+});
+
+test('decodeSession falls back to slot 0 for a bad current slot, and drops a corrupt saved snapshot', () => {
+  const text = serializeScaleFile(factorySlots());
+  const s = decodeSession(JSON.stringify({ v: 1, slots: text, saved: 'garbage', current: 42 }));
+  assert.ok(s);
+  assert.equal(s.currentSlotIndex, 0);
+  assert.equal(s.savedSnapshot, null);
 });
