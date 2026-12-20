@@ -1,5 +1,6 @@
-# Copy to deploy.conf (git-ignored) and edit. Read by deploy.sh.
-# Only the server and path go here: the username is asked each run and
-# the password is typed into ssh's own prompt, never stored.
+# Copy to deploy.conf (git-ignored) and edit, or let `deploy.sh --save` write it.
+# The username is offered as the default at the prompt (Enter accepts it).
+# The password is never stored: you type it into ssh's own prompt.
 host=example.com
 path=/var/www/html/scale-editor
+user=yourname

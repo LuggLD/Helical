@@ -4,19 +4,22 @@
 # Usage: WebScaleEditor/deploy.sh [--save] [<hostname> <remote-path>]
 #   e.g. WebScaleEditor/deploy.sh example.com /var/www/html/scale-editor
 #
-# Server and path can be saved in deploy.conf next to this script (git-ignored;
-# see deploy.conf.example), so a plain `deploy.sh` is enough:
+# Server, path and username can be saved in deploy.conf next to this script
+# (git-ignored; see deploy.conf.example), so a plain `deploy.sh` is enough:
 #   host=example.com
 #   path=/var/www/html/scale-editor
-# Arguments on the command line override the file; --save writes them to it.
+#   user=jan
+# Arguments on the command line override the file. --save writes host, path
+# and the username you entered to it, once the upload has succeeded.
 #
 # Deploys the files as committed at HEAD (not uncommitted edits), so what
 # goes up always matches a known commit.
 #
-# Credentials: the script asks for the username itself. The password is
-# never read by this script: ssh prompts for it directly on the terminal,
-# so it isn't stored in a variable, written to disk, shown in the process
-# list or recorded in shell history. Neither is ever written to deploy.conf.
+# Credentials: the script asks for the username itself, offering the saved
+# one as the default (press Enter to accept it). The password is never read
+# by this script: ssh prompts for it directly on the terminal, so it isn't
+# stored in a variable, written to disk (deploy.conf included), shown in the
+# process list or recorded in shell history.
 
 set -euo pipefail
 
@@ -45,6 +48,7 @@ done
 
 HOST=""
 REMOTE_PATH=""
+SAVED_USER=""
 
 # Read the config as plain key=value lines (never executed as shell code).
 if [[ -f $CONFIG ]]; then
@@ -57,6 +61,7 @@ if [[ -f $CONFIG ]]; then
     case $key in
       host) HOST=$val ;;
       path) REMOTE_PATH=$val ;;
+      user) SAVED_USER=$val ;;
       *) echo "Warning: ignoring unknown key '$key' in $CONFIG" >&2 ;;
     esac
   done < "$CONFIG"
@@ -89,13 +94,6 @@ if [[ ! -t 0 ]]; then
   exit 1
 fi
 
-if [[ $SAVE -eq 1 ]]; then
-  ( umask 077
-    printf '# Web Scale Editor deploy target (written by deploy.sh --save)\nhost=%s\npath=%s\n' \
-      "$HOST" "$REMOTE_PATH" > "$CONFIG" )
-  echo "Saved host and path to $CONFIG"
-fi
-
 REPO_ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)
 SUBDIR=$(git -C "$SCRIPT_DIR" rev-parse --show-prefix)   # e.g. "WebScaleEditor/"
 COMMIT=$(git -C "$REPO_ROOT" rev-parse --short HEAD)
@@ -120,9 +118,14 @@ echo "  to $HOST:$REMOTE_PATH"
 echo "  files: ${FILES[*]}"
 echo
 
-read -r -p "Username for $HOST: " SSH_USER
+if [[ -n $SAVED_USER ]]; then
+  read -r -p "Username for $HOST [$SAVED_USER]: " SSH_USER
+  SSH_USER=${SSH_USER:-$SAVED_USER}
+else
+  read -r -p "Username for $HOST: " SSH_USER
+fi
 if [[ -z $SSH_USER || $SSH_USER == -* || $SSH_USER == *[[:space:]@:]* ]]; then
-  echo "Error: invalid username." >&2
+  echo "Error: invalid username '$SSH_USER'." >&2
   exit 1
 fi
 
@@ -140,3 +143,11 @@ rsync -rtvz \
 
 echo
 echo "Done: $COMMIT deployed to $HOST:$REMOTE_PATH"
+
+# Saved only after a successful upload, so deploy.conf holds settings that work.
+if [[ $SAVE -eq 1 ]]; then
+  ( umask 077
+    printf '# Web Scale Editor deploy target (written by deploy.sh --save)\nhost=%s\npath=%s\nuser=%s\n' \
+      "$HOST" "$REMOTE_PATH" "$SSH_USER" > "$CONFIG" )
+  echo "Saved host, path and username to $CONFIG"
+fi
